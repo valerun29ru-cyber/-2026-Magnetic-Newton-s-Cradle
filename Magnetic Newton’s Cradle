@@ -1,0 +1,114 @@
+import numpy as np
+import matplotlib.pyplot as plt
+
+#Параметры
+g = 9.8       # -ускорение свободного падения
+l = 0.2       # -длина нитей подвеса
+L = 0.07      # -расстояние между точками подвесов
+k = 12e-7     # -параметр характерный такой ориентации магнитов
+p = 0.5       # -магнитный момент магнитов(по факту корень из произведения магнитных моментов)
+m = 0.016     # -масса магнита
+k_air = 0.000 # -коэффициент сопротивления ввоздуха
+
+# Начальные углы 
+a1_0 = 0.0*np.pi/180
+a2_0 = 0.0*np.pi/180
+a3_0 = 0.0*np.pi/180
+a4_0 = 0.0*np.pi/180
+a5_0 = 0.0*np.pi/180
+
+# Начальные скорости
+va1_0 = 0.0
+va2_0 = 0.0
+va3_0 = 0.0
+va4_0 = 0.0
+va5_0 = 0.0
+
+# Временной интервал и количеств точек вычисления
+t0 = 30
+N = 50000
+dt = t0 / N
+t = np.linspace(0, t0, N)
+
+# Сила взаимодействия магнитов
+def F_pair(a, b):
+    return k * p**2 / (m * l * (L**2 + 2*l*L*(np.sin(a) - np.sin(b)) + 4*l**2*np.sin((a-b)/2)**2)**2.5)
+
+# Система Дифференциальных уравнений
+def system(t, y):
+    a1, a2, a3, a4, a5, va1, va2, va3, va4, va5 = y
+    
+    F12 = F_pair(a1, a2)
+    F23 = F_pair(a2, a3)
+    F34 = F_pair(a3, a4)
+    F45 = F_pair(a4, a5)
+    
+    aa1 = F12*(L*np.cos(a1) + l*np.sin(a1 - a2)) - (g/l)*np.sin(a1) - (k_air/m)*va1
+    aa2 = -F12*(L*np.cos(a2) + l*np.sin(a1 - a2)) + F23*(L*np.cos(a2) + l*np.sin(a2 - a3)) - (g/l)*np.sin(a2) - (k_air/m)*va2
+    aa3 = -F23*(L*np.cos(a3) + l*np.sin(a2 - a3)) + F34*(L*np.cos(a3) + l*np.sin(a3 - a4)) - (g/l)*np.sin(a3) - (k_air/m)*va3
+    aa4 = -F34*(L*np.cos(a4) + l*np.sin(a3 - a4)) + F45*(L*np.cos(a4) + l*np.sin(a4 - a5)) - (g/l)*np.sin(a4) - (k_air/m)*va4
+    aa5 = -F45*(L*np.cos(a5) + l*np.sin(a4 - a5)) - (g/l)*np.sin(a5) - (k_air/m)*va5
+    
+    return np.array([va1, va2, va3, va4, va5, aa1, aa2, aa3, aa4, aa5])
+
+# Метод Рунге-Кутты 4-го порядка для решения системы
+def runge_kutta_4_system(func, t, y0):
+    n = len(t)
+    m = len(y0)
+    y = np.zeros((n, m))
+    y[0] = y0
+    
+    for i in range(n - 1):
+        dt = t[i+1] - t[i]
+        k1 = func(t[i], y[i])
+        k2 = func(t[i] + dt/2, y[i] + dt*k1/2)
+        k3 = func(t[i] + dt/2, y[i] + dt*k2/2)
+        k4 = func(t[i] + dt, y[i] + dt*k3)
+        y[i+1] = y[i] + dt*(k1 + 2*k2 + 2*k3 + k4)/6
+    
+    return y
+
+# Начальные условия
+y0 = np.array([a1_0, a2_0, a3_0, a4_0, a5_0, va1_0, va2_0, va3_0, va4_0, va5_0])
+
+# Получение решения системы
+solution = runge_kutta_4_system(system, t, y0)
+
+# Получение углов
+a1 = solution[:, 0]*180/np.pi
+a2 = solution[:, 1]*180/np.pi
+a3 = solution[:, 2]*180/np.pi
+a4 = solution[:, 3]*180/np.pi
+a5 = solution[:, 4]*180/np.pi
+
+# Построение графиков
+plt.figure(figsize=(12, 6))
+
+plt.subplot(5, 1, 1)
+plt.plot(t, a1, 'b')
+plt.ylabel('θ₁ (градусов)')
+plt.grid(True)
+
+plt.subplot(5, 1, 2)
+plt.plot(t, a2, 'r')
+plt.ylabel('θ₂ (градусов)')
+plt.grid(True)
+
+plt.subplot(5, 1, 3)
+plt.plot(t, a3, 'g')
+plt.ylabel('θ₃ (градусов)')
+plt.grid(True)
+
+plt.subplot(5, 1, 4)
+plt.plot(t, a4, 'm')
+plt.ylabel('θ₄ (градусов)')
+plt.grid(True)
+
+plt.subplot(5, 1, 5)
+plt.plot(t, a5, 'c')
+plt.ylabel('θ₅ (градусов)')
+plt.xlabel('Время (с)')
+plt.grid(True)
+plt.savefig('figure', dpi=300, bbox_inches='tight')
+plt.tight_layout()
+plt.show()
